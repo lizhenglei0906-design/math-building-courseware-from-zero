@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>活样本 03 · §11 精确数学与物理动图（四格对照）</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../checkpoints/02-core-engine/js/ink.js"></script>
+<script src="../checkpoints/02-core-engine/js/stage.js"></script>
+<script src="../checkpoints/02-core-engine/js/kit.js"></script>
+<script src="../checkpoints/02-core-engine/js/play.js"></script>
+<script src="../checkpoints/03-after-f04/js/f04-draw.js"></script>
+<script src="../checkpoints/04-after-m10/js/m10-common.js"></script>
+<script src="../checkpoints/05-after-h09/js/h09-common.js"></script>
+<script>
+'use strict';
+// 严格遵守制作规则 §11：盒子/卡片用 L15 手绘框，内部数学曲线/3D截面/物理受力/正弦波全部由公式精确计算
+(() => {
+  const S = STAGE, I = INK, K = KIT, P = PLAY, D = F4D;
+  const { W, H, g, text, card, pill } = S;
+  const PI = Math.PI, ease = I.easeIO, seg = K.seg;
+  const loopT = (t, L) => ((t % L) + L) % L;
+
+  const BOXES = [
+    { x: 520, y: 470, tag: '① 函数图像翻折 y = |f(x)|', col: 'sky' },
+    { x: 1400, y: 470, tag: '② 立体正方体六边形截面', col: 'lilac' },
+    { x: 520, y: 840, tag: '③ 物理斜面旋转坐标系分解', col: 'peach' },
+    { x: 1400, y: 840, tag: '④ 物理交流电双旋转矢量波', col: 'mint' },
+  ];
+
+  function drawFuncFlip(c, x, y, t) {
+    const T = loopT(t, 6.2), flip = ease((T - 0.8) / 1.2) * (1 - ease((T - 5.3) / 0.7));
+    const scan = seg(T, 2.3, 2.9) * (1 - seg(T, 5.0, 5.3));
+    const ox = x, oy = y + 66, ux = 78, uy = 46;
+    I.arrow(c, [[ox - 240, oy], [ox + 250, oy]], 'ink', 2.6, 501, 10);
+    I.arrow(c, [[ox, oy + 52], [ox, oy - 116]], 'ink', 2.6, 502, 10);
+    const fn = xx => 0.42 * (xx + 2.0) * (xx - 0.15) * (xx - 2.05) - 0.12;
+    c.save(); c.strokeStyle = I.rgba('ink', 0.28); c.lineWidth = 2.4; c.setLineDash([6, 5]); c.beginPath();
+    for (let i = 0; i <= 100; i++) { const xx = -2.32 + i / 100 * 4.68, py = oy - fn(xx) * uy; i ? c.lineTo(ox + xx * ux, py) : c.moveTo(ox + xx * ux, py); }
+    c.stroke(); c.setLineDash([]);
+    c.strokeStyle = I.col('cobalt'); c.lineWidth = 4; c.beginPath();
+    for (let i = 0; i <= 120; i++) { const xx = -2.32 + i / 120 * 4.68, y0 = fn(xx), yy = y0 < 0 ? I.lerp(y0, -y0, flip) : y0; i ? c.lineTo(ox + xx * ux, oy - yy * uy) : c.moveTo(ox + xx * ux, oy - yy * uy); }
+    c.stroke();
+    let cnt = 0;
+    if (scan > 0.01) {
+      const kv = 0.62, ky = oy - kv * uy;
+      c.globalAlpha *= scan; c.strokeStyle = I.col('coral'); c.lineWidth = 2.6; c.setLineDash([8, 6]);
+      c.beginPath(); c.moveTo(ox - 230, ky); c.lineTo(ox + 230, ky); c.stroke(); c.setLineDash([]);
+      let px0 = -2.32, pv0 = Math.abs(fn(px0)) - kv;
+      for (let i = 1; i <= 240; i++) {
+        const xx = -2.32 + i / 240 * 4.68, v = Math.abs(fn(xx)) - kv;
+        if (pv0 * v <= 0) { cnt++; const rx = px0 + (xx - px0) * Math.abs(pv0) / (Math.abs(pv0) + Math.abs(v) + 1e-9); c.fillStyle = I.col('yellow'); c.strokeStyle = I.col('ink'); c.lineWidth = 2.2; c.beginPath(); c.arc(ox + rx * ux, ky, 7, 0, 7); c.fill(); c.stroke(); }
+        px0 = xx; pv0 = v;
+      }
+    }
+    c.restore();
+    text(c, scan > 0.35 ? `y = |f(x)| 与 y = k（${cnt} 个交点）` : 'y = f(x) → 下方翻折到上方', x, y - 92, { size: 22, weight: 600, color: 'cobalt' });
+  }
+
+  function drawCubeSlice(c, x, y, t) {
+    const T = loopT(t, 7.2), yaw = 0.55 + Math.sin(T / 7.2 * 2 * PI) * 0.5;
+    const sk = ease((T - 0.5) / 1.0) * (1 - ease((T - 6.2) / 0.7));
+    const pr = q => D.proj([q[0] - 0.5, q[1] - 0.5, q[2] - 0.5], { yaw, pitch: 0.42, u: 116, x, y: y + 34 });
+    const V = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]], P2 = V.map(pr);
+    const E = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    let farI = 0; for (let i = 1; i < 8; i++) if (P2[i][2] > P2[farI][2]) farI = i;
+    c.save(); c.lineJoin = 'round';
+    c.strokeStyle = I.rgba('ink', 0.35); c.lineWidth = 2.4; c.setLineDash([6, 5]);
+    for (const [a, b] of E) if (a === farI || b === farI) { c.beginPath(); c.moveTo(P2[a][0], P2[a][1]); c.lineTo(P2[b][0], P2[b][1]); c.stroke(); }
+    c.setLineDash([]);
+    if (sk > 0.01) {
+      const HEX = [[0.5,0,1],[1,0,0.5],[1,0.5,0],[0.5,1,0],[0,1,0.5],[0,0.5,1]].map(q => pr([0.5 + (q[0]-0.5)*sk, 0.5 + (q[1]-0.5)*sk, 0.5 + (q[2]-0.5)*sk]));
+      const hp = I.polyPath(HEX.map(q => [q[0], q[1]]));
+      c.fillStyle = I.rgba('mint', 0.62 * sk); c.fill(hp); c.strokeStyle = I.col('cobalt'); c.lineWidth = 3.4; c.stroke(hp);
+      for (const q of HEX) { c.fillStyle = I.col('coral'); c.beginPath(); c.arc(q[0], q[1], 5.5, 0, 7); c.fill(); }
+    }
+    c.strokeStyle = I.col('ink'); c.lineWidth = 3;
+    for (const [a, b] of E) if (a !== farI && b !== farI) { c.beginPath(); c.moveTo(P2[a][0], P2[a][1]); c.lineTo(P2[b][0], P2[b][1]); c.stroke(); }
+    c.restore();
+    text(c, '平面 x + y + z = 1.5 切正方体 → 正六边形', x, y - 92, { size: 22, weight: 600, color: 'cobalt' });
+  }
+
+  function drawSlope(c, x, y, t) {
+    const T = loopT(t, 6.2), th = 25 * PI / 180;
+    const rotK = ease((T - 0.7) / 1.1) * (1 - ease((T - 5.2) / 0.7));
+    const decK = seg(T, 2.0, 2.6) * (1 - seg(T, 5.0, 5.3));
+    const ax = x - 220, ay = y + 116, bx = x + 220, topY = ay - Math.tan(th) * (bx - ax - 60);
+    I.poly(c, [[ax + 30, ay], [bx - 30, ay], [bx - 30, topY]], { fill: 'cream', lw: 3, seed: 520 });
+    const mx = I.lerp(ax + 30, bx - 30, 0.54), my = I.lerp(ay, topY, 0.54);
+    const cx = mx - Math.sin(th) * 24, cy = my - Math.cos(th) * 24;
+    c.save(); c.translate(cx, cy); c.rotate(-th); card(c, 0, 0, 64, 44, { fill: 'sky', r: 8, sh: 0.35, lw: 2.6, seed: 521 }); c.restore();
+    c.save(); c.translate(cx, cy); c.rotate(-th * rotK);
+    c.strokeStyle = I.rgba('cobalt', 0.65); c.lineWidth = 2.4; c.setLineDash([6, 5]);
+    c.beginPath(); c.moveTo(-110, 0); c.lineTo(106, 0); c.moveTo(0, -56); c.lineTo(0, 92); c.stroke(); c.setLineDash([]);
+    text(c, 'x′', 106, -16, { size: 19, weight: 600, color: 'cobalt' }); text(c, 'y′', 16, -52, { size: 19, weight: 600, color: 'cobalt' });
+    c.restore();
+    const G = 96;
+    I.arrow(c, [[cx, cy], [cx, cy + G]], 'coral', 4, 522, 11);
+    text(c, 'G', cx + 18, cy + G - 6, { size: 22, weight: 600, color: I.mix('coral', 'ink', 0.2) });
+    if (decK > 0.01) {
+      c.save(); c.globalAlpha *= decK;
+      const dx1 = -Math.cos(th) * G * Math.sin(th), dy1 = Math.sin(th) * G * Math.sin(th);
+      const dx2 = Math.sin(th) * G * Math.cos(th), dy2 = Math.cos(th) * G * Math.cos(th);
+      I.arrow(c, [[cx, cy], [cx + dx1, cy + dy1]], 'cobalt', 3.6, 523, 10);
+      I.arrow(c, [[cx, cy], [cx + dx2, cy + dy2]], 'green', 3.6, 524, 10);
+      text(c, 'G₁', cx + dx1 - 24, cy + dy1 + 18, { size: 20, weight: 600, color: 'cobalt' });
+      text(c, 'G₂', cx + dx2 + 24, cy + dy2 - 6, { size: 20, weight: 600, color: I.mix('green', 'ink', 0.25) });
+      c.restore();
+    }
+    text(c, rotK > 0.5 ? '坐标系转正 → G₁ = G sinθ，G₂ = G cosθ' : '斜面上的重力 G', x, y - 92, { size: 22, weight: 600, color: K.soft(0.25) });
+  }
+
+  function drawPhasor(c, x, y, t) {
+    const th = t * 1.5, cx = x - 180, cy = y + 24, R = 74, x0 = x - 60, len = 340, span = 2.4 * PI;
+    c.save();
+    c.lineWidth = 2; c.strokeStyle = I.rgba('ink', 0.22); c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
+    c.beginPath(); c.moveTo(cx - R - 16, cy); c.lineTo(cx + R + 16, cy); c.moveTo(cx, cy - R - 16); c.lineTo(cx, cy + R + 16); c.stroke();
+    c.beginPath(); c.moveTo(x0, cy); c.lineTo(x0 + len, cy); c.stroke();
+    for (const [off, col, sd] of [[0, 'cobalt', 530], [PI / 2, 'coral', 531]]) {
+      const a0 = th - off, px = cx + R * Math.cos(a0), py = cy - R * Math.sin(a0);
+      I.arrow(c, [[cx, cy], [px, py]], col, 4, sd, 10);
+      c.fillStyle = I.col(col); c.beginPath(); c.arc(px, py, 6, 0, 7); c.fill();
+      c.strokeStyle = I.rgba(col, 0.45); c.lineWidth = 1.8; c.setLineDash([4, 4]);
+      c.beginPath(); c.moveTo(px, py); c.lineTo(x0, py); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = I.col(col); c.lineWidth = 3.6; c.beginPath();
+      for (let i = 0; i <= 80; i++) { const ph = a0 - span * (i / 80), wx = x0 + len * (i / 80), wy = cy - R * Math.sin(ph); i ? c.lineTo(wx, wy) : c.moveTo(wx, wy); }
+      c.stroke();
+    }
+    c.restore();
+    text(c, '两支相差 90° 的旋转矢量 → 电压 u 与电流 i 正弦波', x, y - 92, { size: 22, weight: 600, color: K.soft(0.25) });
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(1 / 30, (now - last) / 1000); last = now; S.clock.now += dt;
+    const t = S.clock.now;
+    g.setTransform(S.k * S.dpr, 0, 0, S.k * S.dpr, 0, 0);
+    g.fillStyle = I.col('bg'); g.fillRect(0, 0, W, H);
+    P.head(g, 1, '活样本 03：制作规则 §11 精确数学与物理动图', [
+      '卡片框走【L15 手绘线】，内部所有函数、截面、受力分解与波形均由【数学公式实时精确算出】。',
+    ]);
+    BOXES.forEach((b, i) => {
+      card(g, b.x, b.y, 820, 336, { fill: 'paper', r: 28, sh: 1, seed: 550 + i });
+      const pw = S.measure(b.tag, 26, 600) + 44;
+      pill(g, b.tag, b.x - 410 + 24 + pw / 2, b.y - 168 + 38, { size: 26, fill: b.col, weight: 600, seed: 560 + i });
+      if (i === 0) drawFuncFlip(g, b.x, b.y + 12, t);
+      else if (i === 1) drawCubeSlice(g, b.x, b.y + 12, t);
+      else if (i === 2) drawSlope(g, b.x, b.y + 12, t);
+      else drawPhasor(g, b.x, b.y + 12, t);
+    });
+    requestAnimationFrame(frame);
+  }
+  document.fonts.ready.then(() => { document.body.classList.add('ready'); requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>

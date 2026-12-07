@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>活样本 04 · GAME 统一训练游戏壳（关卡卡 / 演示手 / 星数结算）</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../checkpoints/02-core-engine/js/ink.js"></script>
+<script src="../checkpoints/02-core-engine/js/stage.js"></script>
+<script src="../checkpoints/02-core-engine/js/deck.js"></script>
+<script src="../checkpoints/02-core-engine/js/kit.js"></script>
+<script src="../checkpoints/02-core-engine/js/play.js"></script>
+<script src="../checkpoints/02-core-engine/js/game.js"></script>
+<script src="../checkpoints/03-after-f04/js/f04-shapes.js"></script>
+<script>
+'use strict';
+// 最小可运行 GAME.make 样本（2 关，每关 3 题）：完整展示关卡卡片 → 半透明手演示 → 随机答题 → 3 星结算解锁
+(() => {
+  const S = STAGE, I = INK, K = KIT, P = PLAY, F = F4S;
+  const { text, card } = S, PI = Math.PI;
+  const SHAPES = ['L', 'F', 'P'];
+  const CX = [960, 1280, 1600], CY = 630, CW = 240;
+
+  const miniGame = GAME.make({
+    key: 'sample-turn-game-v1',
+    name: '活样本 04：顺时针转一转',
+    what: '演示【GAME 统一训练壳】：关卡卡、半透明演示手、答对出星与离线音效、过关解锁下一关。',
+    how: lv => lv === 0 ? '点右边哪张卡片，是左边积木顺时针转四分之一圈后的样子。' : '点右边哪张卡片，是左边积木顺时针转半圈后的样子。',
+    doneText: '你已经完整体验了 GAME.make 统一壳从关卡卡、演示手到三星结算的全流程。',
+    sound: true,
+    levels: [
+      { n: 3, add: '第 1 关：顺时针转 ¼ 圈，分辨转出来的图和翻过面的图。', age: '3–9 岁示例' },
+      { n: 3, add: '这一关多了：顺时针转半圈（180°）。', age: '2 颗星自动解锁' },
+    ],
+    gen(lv) {
+      const sh = K.pick(SHAPES), step = lv === 0 ? 2 : 4;
+      const opts = K.shuffle([
+        { r8: step, f: 0, ok: true },
+        { r8: step, f: 1, ok: false },
+        { r8: (8 - step) % 8 || 2, f: 0, ok: false },
+      ]);
+      const ans = opts.findIndex(o => o.ok);
+      return { sh, step, opts, ans, pick: -1, revealed: false, key: sh + '-' + step + '-' + ans };
+    },
+    show(q) { q.pick = -1; q.revealed = false; },
+    demo(q, api) {
+      api.hand.to([CX[q.ans], CY], 0.4);
+      api.hand.press(1.3);
+      api.at(1.35, () => { q.pick = q.ans; q.revealed = true; api.star(CX[q.ans], CY - 70); });
+      api.hand.off(2.1);
+      return 2.2;
+    },
+    down(x, y, api) {
+      const q = api.q;
+      for (let i = 0; i < 3; i++) {
+        if (Math.abs(x - CX[i]) < CW / 2 && Math.abs(y - CY) < CW / 2) {
+          q.pick = i;
+          api.submit(i === q.ans, { pick: i });
+          return true;
+        }
+      }
+      return false;
+    },
+    reveal(q, ok, info, api) {
+      q.revealed = true;
+      if (ok) { api.say('答对啦！', 'green'); api.star(CX[q.ans], CY - 70); return 0.7; }
+      api.say('这次没对上，绿框圈出来的是转过去正确的样子。', 'ink');
+      return 1.0;
+    },
+    cursor(x, y) {
+      for (let i = 0; i < 3; i++) if (Math.abs(x - CX[i]) < CW / 2 && Math.abs(y - CY) < CW / 2) return 'pointer';
+      return null;
+    },
+    draw(c, a, t, api) {
+      const q = api.q; if (!q) return;
+      card(c, 420, CY, 340, 340, { fill: 'cream', r: 30, sh: 1, seed: 601, alpha: a });
+      F.drawShape(c, F.LIB[q.sh], 420, CY, 42, { fill: F.COLORS[q.sh], sh: 0.7, seed: 602, alpha: a });
+      text(c, q.step === 2 ? '顺时针转 ¼ 圈' : '顺时针转 ½ 圈', 420, CY + 206, { size: 30, weight: 600, alpha: a, color: 'cobalt' });
+      q.opts.forEach((o, i) => {
+        card(c, CX[i], CY, CW, CW, { fill: q.pick === i ? 'cream' : 'paper', r: 24, sh: 0.8, seed: 610 + i, alpha: a });
+        F.drawShape(c, F.LIB[q.sh], CX[i], CY, 30, { fill: F.COLORS[q.sh], ang: o.r8 * PI / 4, fx: o.f ? -1 : 1, sh: 0.5, seed: 615, alpha: a });
+        if (q.revealed && i === q.ans) {
+          I.dashed(c, I.closed(I.rrectPts(CX[i] - CW / 2 - 12, CY - CW / 2 - 12, CW + 24, CW + 24, 30), 0), 'green', 3.6, 12, 8, 620);
+        }
+      });
+    },
+    icon(c, lv) {
+      F.drawShape(c, F.LIB.L, 0, 0, 30, { fill: 'sky', ang: lv ? PI : PI / 2, sh: 0.5, seed: 630 });
+    },
+  });
+
+  const demoLesson = K.lesson({
+    id: 'gamesample', title: '游戏壳活样本｜GAME.make 完整流程', color: 'mint',
+    secNames: ['开场', '概念', '练一练样本'], pages: [miniGame],
+    thumb: c => { text(c, 'GAME 壳样本', 0, 0, { size: 36, weight: 600 }); },
+  });
+  DECK.register(demoLesson);
+  location.hash = '#gamesample/1';
+  DECK.boot();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>活样本 01 · L15/L61 美术风格、控件与离线音效</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../checkpoints/02-core-engine/js/ink.js"></script>
+<script src="../checkpoints/02-core-engine/js/stage.js"></script>
+<script src="../checkpoints/02-core-engine/js/kit.js"></script>
+<script src="../checkpoints/02-core-engine/js/play.js"></script>
+<script src="../checkpoints/03-after-f04/js/f04-shapes.js"></script>
+<script src="../checkpoints/03-after-f04/js/f04-draw.js"></script>
+<script>
+'use strict';
+(() => {
+  const S = STAGE, I = INK, K = KIT, P = PLAY, D = F4D;
+  const { W, H, g, Val, Btn, text, card, pill } = S;
+
+  // 两个可点按钮：演示压扁回弹、小星花与离线 WebAudio 音效
+  const btnOk = new Btn({
+    x: 840, y: 760, w: 220, h: 78, fill: 'yellow', label: '试听：答对', size: 30, seed: 101,
+    on: () => { P.SND.ok(); K.star(840, 690, 'yellow', 28); },
+  }).show(true);
+  const btnPass = new Btn({
+    x: 1090, y: 760, w: 220, h: 78, fill: 'mint', label: '试听：过关', size: 30, seed: 102,
+    on: () => { P.SND.pass(); K.star(1090, 690, 'mint', 30); },
+  }).show(true);
+  const sndBtn = new P.SoundBtn(1790, 84);
+  sndBtn.vis.snap(1);
+
+  const btns = [btnOk, btnPass];
+  let downBtn = null;
+  window.addEventListener('pointerdown', e => {
+    const [x, y] = S.toDesign(e);
+    if (sndBtn.hit(x, y)) { sndBtn.flip(); return; }
+    for (const b of btns) if (b.hit(x, y)) { downBtn = b; return; }
+  });
+  window.addEventListener('pointerup', e => {
+    const [x, y] = S.toDesign(e);
+    if (downBtn && downBtn.hit(x, y)) downBtn.press();
+    downBtn = null;
+  });
+
+  const SAT = ['yellow', 'pink', 'sky', 'mint', 'lilac', 'peach', 'cobalt', 'coral', 'green'];
+  const PAS = ['cream', 'blush', 'ice', 'foam', 'mist'];
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+    S.clock.now += dt; S.stepAll(dt);
+    const t = S.clock.now;
+
+    g.setTransform(S.k * S.dpr, 0, 0, S.k * S.dpr, 0, 0);
+    g.fillStyle = I.col('bg'); g.fillRect(0, 0, W, H);
+
+    // 标题与浅黄马克笔高亮示例
+    const km = I.easeIO(((t % 4.2) - 0.3) / 0.8);
+    P.head(g, 1, '活样本 01：L15 手绘线 + L61 孟菲斯色板与控件', [
+      '暖白底配深靛描边、紫色网点硬阴影，关键字只用【浅黄手绘马克笔】轻划一下。',
+    ]);
+    K.para(g, '实时马克笔演示：不加粗、不加框，只在句子落定后从左往右【顺滑划出】。', 130, 290, 1660, {
+      size: 32, weight: 600, color: I.mix('ink', 'cobalt', 0.25), k: km,
+    });
+
+    // 左卡：色板总览
+    card(g, 370, 645, 540, 520, { fill: 'paper', r: 30, sh: 1, seed: 201 });
+    pill(g, 'L61 精确色板 PAL', 255, 430, { size: 28, fill: 'cream', weight: 600, seed: 202 });
+    SAT.forEach((k0, i) => {
+      const col = i % 3, row = Math.floor(i / 3);
+      const sx = 195 + col * 175, sy = 505 + row * 72;
+      card(g, sx, sy, 152, 52, { fill: k0, r: 14, sh: 0.4, lw: 2.4, seed: 210 + i });
+      text(g, k0, sx, sy + 1, { size: 20, weight: 600, color: k0 === 'cobalt' ? 'paper' : 'ink' });
+    });
+    PAS.forEach((k0, i) => {
+      const sx = 162 + i * 104, sy = 760;
+      card(g, sx, sy, 92, 54, { fill: k0, r: 14, sh: 0.35, lw: 2.2, seed: 225 + i });
+      text(g, k0, sx, sy + 1, { size: 18, weight: 600 });
+    });
+    text(g, '底 bg #FFFCF6 · 墨 ink #25214A（禁用中性灰与渐变）', 370, 845, { size: 20, color: K.soft(0.35) });
+
+    // 中卡：手绘卡片、紫色网点硬阴影、按钮与离线音效
+    card(g, 960, 645, 540, 520, { fill: 'paper', r: 30, sh: 1, seed: 301 });
+    pill(g, '硬阴影 · 弹簧 · 离线音效', 865, 430, { size: 28, fill: 'ice', weight: 600, seed: 302 });
+    const bob = Math.sin(t * 2.2) * 8;
+    card(g, 960, 560 + bob, 360, 128, { fill: 'foam', r: 24, sh: 1.4, lw: 3.4, seed: 303 });
+    text(g, '紫色交错网点硬阴影', 960, 544 + bob, { size: 26, weight: 600 });
+    text(g, 'SUN = [7, 6]，绝不用模糊阴影', 960, 586 + bob, { size: 21, color: K.soft(0.25) });
+    text(g, '点击下方按钮试听浏览器离线合成音效：', 960, 682, { size: 22, color: K.soft(0.3) });
+    btns.forEach(b => b.draw(g));
+    text(g, '右上角小喇叭可开关声音（仅小龄课开启）', 960, 848, { size: 20, color: K.soft(0.4) });
+
+    // 右卡：§10 干净人物线 vs L15 手绘道具 + 半透明提示手
+    card(g, 1550, 645, 540, 520, { fill: 'paper', r: 30, sh: 1, seed: 401 });
+    pill(g, '§10 干净人物 vs 手绘盒子', 1465, 430, { size: 28, fill: 'blush', weight: 600, seed: 402 });
+    const up = I.easeIO(((t % 3.4) - 0.5) / 0.7) * (1 - I.easeIO(((t % 3.4) - 2.4) / 0.6));
+    D.pawn(g, 1410, 740, { s: 1.35, color: 'pink', raise: 'R', raiseK: up });
+    text(g, '干净线条无毛边', 1410, 786, { size: 22, weight: 600 });
+    D.boxBack(g, 1650, 740, { color: 'peach' });
+    D.item(g, 'ball', 1660, 668, { s: 0.9 });
+    D.boxFront(g, 1650, 740, { color: 'peach' });
+    text(g, 'L15 手绘道具框', 1650, 786, { size: 22, weight: 600 });
+    P.ghostHand(g, 1745 + Math.sin(t * 2) * 14, 545, { alpha: 0.55 });
+    text(g, '半透明提示手（§10 干净线）', 1550, 848, { size: 20, color: K.soft(0.4) });
+
+    sndBtn.draw(g);
+    requestAnimationFrame(frame);
+  }
+  document.fonts.ready.then(() => { document.body.classList.add('ready'); requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>

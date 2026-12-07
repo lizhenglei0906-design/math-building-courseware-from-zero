@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>活样本 02 · CP.page 分步概念页与弹簧拖拽</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/app.css">
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../checkpoints/02-core-engine/js/ink.js"></script>
+<script src="../checkpoints/02-core-engine/js/stage.js"></script>
+<script src="../checkpoints/02-core-engine/js/deck.js"></script>
+<script src="../checkpoints/02-core-engine/js/kit.js"></script>
+<script src="../checkpoints/02-core-engine/js/play.js"></script>
+<script src="../checkpoints/02-core-engine/js/cp.js"></script>
+<script src="../checkpoints/04-after-m10/js/m10-common.js"></script>
+<script>
+'use strict';
+// 最小可运行概念页样本：演示 CP.page 分步、Val 弹簧过渡、←/→ 顺滑正反步进、以及单处拖拽交互
+(() => {
+  const S = STAGE, I = INK, K = KIT, P = PLAY, C = M10C;
+  const { Val, text, pill, clamp } = S;
+
+  const DATA = [2, 3, 5, 6, 9];
+  const A = C.Axis(360, 1560, 820, 0, 10);
+  const BY = 660;
+  const st = { f: new P.Tween(3), touched: false };
+  const tilt = new Val(0, 5, 0.6), fV = new Val(0, 6), hint = new Val(0, 6);
+
+  const samplePage = CP.page({
+    sec: 0,
+    title: '活样本 02：分步概念页 + 弹簧过渡 + 拖拽互动',
+    lead: '按 → 或点空白处走下一步，按 ← 原路倒回；最后一步可【直接拖动黄三角支点】。',
+    caps: [
+      '第 1 步（先有承载物）：先画出数轴、木板和 5 个等重小球（2、3、5、6、9）。',
+      '第 2 步（弹簧过渡）：把支点放到 3，右边力矩更大，木板平滑【往右歪】。',
+      '第 3 步（找平）：把支点滑到平均数 5，木板稳稳【平衡】；现在你可以左右拖动支点试试。',
+    ],
+    init() { st.f.snap(3); st.touched = false; },
+    setStep(s) {
+      fV.to(s >= 1 ? 1 : 0);
+      if (s === 1) st.f.to(3, 0.6);
+      if (s === 2) st.f.to(5, 1.0, I.easeIO, 0.15);
+      hint.to(s === 2 && !st.touched ? 1 : 0, 0.5);
+    },
+    update() {
+      const f = st.f.value, tq = K.sum(DATA.map(v => v - f));
+      tilt.to(fV.target > 0.5 ? clamp(tq * 0.035, -0.22, 0.22) : 0);
+    },
+    drag: {
+      at: s => s === 2,
+      hit: (x, y) => Math.abs(x - A.X(st.f.value)) < 45 && y > BY - 10 && y < BY + 90,
+      down() { st.touched = true; hint.to(0); },
+      move(x) { st.f.snap(clamp(Math.round(A.unX(x) * 2) / 2, 0.5, 9.5)); },
+      cursor: 'ew-resize',
+    },
+    zone: (x, y, s) => s === 2 && y > 450,
+    draw(c, a, t, s) {
+      C.drawAxis(c, A, { step: 1, major: 1, alpha: a });
+      const f = st.f.value, fx = A.X(f), th = tilt.x;
+      const onB = v => { const dx = A.X(v) - fx; return [fx + dx * Math.cos(th), BY - 14 + dx * Math.sin(th)]; };
+      const L = onB(-0.3), R = onB(10.3);
+      c.save(); c.globalAlpha *= a;
+      c.lineCap = 'round'; c.lineWidth = 14; c.strokeStyle = I.col('ink'); c.beginPath(); c.moveTo(...L); c.lineTo(...R); c.stroke();
+      c.lineWidth = 9; c.strokeStyle = I.col(I.mix('yellow', 'peach', 0.4)); c.beginPath(); c.moveTo(...L); c.lineTo(...R); c.stroke();
+      DATA.forEach(v => { const [x, y] = onB(v); C.dot(c, x, y - 30, 22, 'sky'); text(c, K.fmt(v), x, y - 30, { size: 24, weight: 600 }); });
+      c.restore();
+      C.fulcrum(c, fx, BY, { k: clamp(fV.x, 0, 1.1) * a, size: 28 });
+      if (fV.x > 0.5) {
+        const flat = Math.abs(th) < 0.01;
+        text(c, flat ? '平了（平均数 = 5）' : th > 0 ? '往右歪' : '往左歪', fx, BY + 76, {
+          size: 28, weight: 600, alpha: a, color: flat ? I.mix('green', 'ink', 0.3) : I.mix('coral', 'ink', 0.3),
+        });
+      }
+      if (s === 2) {
+        pill(c, `当前支点：${K.fmt(f)}`, fx, BY + 124, { size: 26, fill: 'cream', alpha: a, seed: 301 });
+        const kh = clamp(hint.x, 0, 1) * a;
+        if (kh > 0.01) P.ghostHand(c, fx + 20 + Math.sin(t * 2.2) * 28, BY + 26, { alpha: 0.55 * kh, rot: -Math.PI / 2 });
+      }
+    },
+  });
+
+  const demoLesson = K.lesson({
+    id: 'demo', title: '概念页活样本｜CP.page 分步与拖拽', color: 'peach',
+    secNames: ['概念页样本'], pages: [samplePage],
+    thumb: c => { text(c, 'CP.page 样本', 0, 0, { size: 36, weight: 600 }); },
+  });
+  DECK.register(demoLesson);
+  location.hash = '#demo/1';
+  DECK.boot();
+})();
+</script>
+</body>
+</html>
